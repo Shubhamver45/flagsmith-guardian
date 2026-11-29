@@ -1,5 +1,8 @@
 # Deploying Guardian for Free
 
+> [!WARNING]
+> **Untested Example**: Option A (Render Blueprint) below is an untested deployment example and is **not** the project's live demo. For the verified demo, use `docker compose -f compose.demo.yml up` or `./scripts/demo.sh` locally.
+
 Guardian is distributed as a public, non-root Docker image (`ghcr.io/shubhamver45/flagsmith-guardian:latest`) so anyone can deploy it against their Flagsmith instance.
 
 ---

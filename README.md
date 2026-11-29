@@ -8,6 +8,8 @@
 [![CI](https://github.com/shubhamver45/flagsmith-guardian/actions/workflows/ci.yml/badge.svg)](https://github.com/shubhamver45/flagsmith-guardian/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+Demo video: <YOUTUBE_URL>
+
 ![Guardian Live Dashboard — SRM Approval Blocked](docs/img/live_srm_blocked.png)
 *Captured from a live `./scripts/demo.sh --serve` run (simulated traffic).*
 
@@ -15,11 +17,15 @@
 
 ## 1. Problem & Who It's For
 
-Modern engineering teams practicing continuous delivery rely on feature flags to decouple deployment from release, but operating progressive rollouts safely on self-hosted infrastructure remains manual, slow, and perilous. Teams today ship AI-assisted code faster than they can review it, and **Guardian** is the automatic safety net with a human approving the last step. When a newly enabled feature causes subtle regressions—such as payment gateway timeouts, database query contention, or memory exhaustion—on-call engineers must manually triage alerts, interpret conflicting dashboards, log into admin portals, and toggle flags to 0%. Teams running self-hosted feature flags often have to build custom glue code for automated metric guardrails, auto-rollbacks, and experimentation-driven rollout gates. **Guardian** is an open-source reliability sidecar with security-conscious defaults (v0.1.0 beta) purpose-built for engineering teams running open-source, self-hosted Flagsmith. It eliminates manual rollout babysitting by automating progressive canary stages, continuously evaluating operational guardrails and experiment statistics, executing automated rollbacks in 3.70–7.30s upon threshold breaches, and detecting out-of-band drift in 5.96–8.89s (measured on a laptop, simulated traffic).
+**Problem:** Modern engineering teams practicing continuous delivery rely on feature flags to decouple deployment from release, but operating progressive rollouts safely on self-hosted infrastructure remains manual, slow, and perilous. When a newly enabled feature causes subtle regressions—such as payment gateway timeouts, database query contention, or memory exhaustion—on-call engineers must manually triage alerts, interpret conflicting dashboards, log into admin portals, and toggle flags to 0%. Teams running self-hosted feature flags often have to build custom glue code for automated metric guardrails, auto-rollbacks, and experimentation-driven rollout gates.
+
+**What Guardian does:** **Guardian** is an open-source reliability sidecar with security-conscious defaults (v0.1.0 beta) that eliminates manual rollout babysitting for self-hosted Flagsmith. Teams today ship AI-assisted code faster than they can review it, and **Guardian** is the automatic safety net with a human approving the last step. It automates progressive canary stages, continuously evaluates operational guardrails and experiment statistics, executes automated rollbacks in 3.70–7.30s upon threshold breaches, and detects out-of-band drift in 5.96–8.89s (measured on a laptop, simulated traffic).
+
+**Who it's for:** **Guardian** is purpose-built for engineering teams running open-source, self-hosted Flagsmith who want automated blast-radius containment without custom rollout glue code.
 
 > [!IMPORTANT]
 > **Requirements and limitations**:
-> * **Prometheus required for real-time guardrails**: Operational rollbacks (error rate, latency) query Prometheus PromQL.
+> * **Prometheus is the default metric source**: Operational rollbacks (error rate, latency) query Prometheus PromQL by default; an optional push source (`metric_source: push`, `POST /metrics/ingest`) also works without Prometheus.
 > * **v0.1 beta**: Designed as a single-instance SQLite sidecar for self-hosted Flagsmith; see [Limitations](#10-limitations).
 > * **Simulated traffic in the demo**: The included checkout demo app uses simulated client identities so statistical significance and breaches complete in minutes.
 
@@ -63,7 +69,7 @@ Each of the following capabilities is **optional and off by default** — existi
 
 ---
 
-## 4. Prerequisites & 60-Second Demo Quickstart
+## 4. Prerequisites & One-Command Quickstart
 
 ### Prerequisites
 - **Docker & Docker Compose** (Compose v2+ required for local stack)
@@ -96,7 +102,7 @@ docker compose -f compose.demo.yml down -v
 ```
 
 **Full scripted walkthrough (Docker + Python 3.11/3.12):**
-Run the full demo locally with `./scripts/demo.sh` (Docker + Python 3.11/3.12). A hosted demo is planned.
+Run the full demo locally with `./scripts/demo.sh` (Docker + Python 3.11/3.12).
 
 ```bash
 # Run the automated end-to-end demo orchestrator (drift -> experiment gate -> rollback -> SRM)
@@ -106,17 +112,17 @@ Run the full demo locally with `./scripts/demo.sh` (Docker + Python 3.11/3.12). 
 ./scripts/demo.sh --serve
 ```
 
-### Illustrative Dashboard States (Sample Data)
+### Dashboard States
 
 | Healthy Progressive Rollout (Stage 2 at 5%) | Out-of-Band Drift Alert Banner |
 | :---: | :---: |
 | [![Healthy Rollout](docs/img/healthy_rollout.png)](docs/img/healthy_rollout.png) | [![Drift Banner](docs/img/drift_banner.png)](docs/img/drift_banner.png) |
-| *Progressing through 5% with healthy PromQL guardrails* | *Real-time alert pausing rollout when actual != expected* |
+| *Progressing through 5% with healthy PromQL guardrails (sample data)* | *Real-time alert pausing rollout when actual != expected (sample data)* |
 
 | Experiment Gate Blocked (SRM Anomaly) | Automated Rollback to 0.0% on Breach |
 | :---: | :---: |
 | [![Approval Blocked](docs/img/approval_blocked.png)](docs/img/approval_blocked.png) | [![Automated Rollback](docs/img/rollback.png)](docs/img/rollback.png) |
-| *Promotion blocked when SRM fires (live `./scripts/demo.sh --serve` capture, p < 0.001)* | *Automated rollback to 0.0% in 3.70–7.30s when error rate exceeds 5.0% threshold* |
+| *Promotion blocked when SRM fires, p < 0.001 (live capture, simulated traffic)* | *Automated rollback to 0.0% in 3.70–7.30s when error rate exceeds 5.0% threshold (sample data)* |
 
 ### What `demo.sh` Runs
 1. **Infrastructure Spin-Up**: Launches self-hosted Flagsmith, PostgreSQL, Task Processor, Prometheus, and the Demo Checkout App in Docker.
@@ -307,16 +313,21 @@ Guardian configuration is defined via `config.yaml` or environment overrides.
 | `reconcile_interval` | float | `10.0` | Background polling interval in seconds to detect out-of-band flag changes. |
 | `echo_window_seconds` | float | `30.0` | Time window in seconds during which recent Guardian writes in ledger suppress false drift echoes. |
 | `in_flight_grace_seconds` | float | `5.0` | Grace window in seconds for in-flight state transitions. |
+| `segment` | string | `None` | Optional Flagsmith segment name for pre-percentage `SEGMENT_STAGE` targeting. |
+| `segment_value` | string | `None` | Optional feature value applied to the segment override during `SEGMENT_STAGE`. |
 
 ### Guardrail Metric Schema (`guardrails`)
 | Guardrail Field | Type | Default | Description |
 | :--- | :---: | :---: | :--- |
 | `name` | string | *required* | Unique identifier for the guardrail. |
-| `metric_source` | string | `"prometheus"` | Metric source: `"prometheus"`, `"flagsmith_experiment"`, or `"mock"`. |
+| `metric_source` | string | `"prometheus"` | Metric source: `"prometheus"`, `"push"`, `"flagsmith_experiment"`, or `"mock"`. |
 | `comparison` | string | `">"` | Comparison operator: `">"`, `">="`, `"<"`, `"<="`, `"=="`, `"!="`. |
 | `threshold` | float | *required* | Numeric threshold triggering rollback/hold on breach. |
 | `query` | string | `None` | PromQL query evaluated against Prometheus. |
 | `sample_size_query` | string | `None` | Optional PromQL query evaluated for sample size. |
+| `metric` | string | `None` | Metric key for `metric_source: "push"` guardrails (`POST /metrics/ingest`). |
+| `window_seconds` | float | `60.0` | Rolling evaluation window in seconds (used by push guardrails). |
+| `unit` | string | `"%"` | Display unit for threshold and metric values. |
 | `min_samples` | int | `30` | Minimum sample count required before evaluating breaches. |
 | `metric_id` | int | `None` | Flagsmith metric ID for experiment evaluation. |
 | `experiment_id` | int | `None` | Flagsmith experiment ID for experiment evaluation. |
@@ -347,6 +358,9 @@ Across six consecutive end-to-end demo runs ([demo-run-1.log](docs/runs/demo-run
 > [!NOTE]
 > **Drift Latency Analysis**: Drift is detected asynchronously via webhooks. The measured latency range (5.96s – 8.89s, measured on a laptop, simulated traffic) represents the full end-to-end distributed transaction: operator API write ➔ Postgres insert ➔ asynchronous `flagsmith-task-processor` queue polling ➔ HMAC-signed webhook delivery across the Docker bridge ➔ Guardian signature verification and SQLite ledger comparison.
 
+### Real Flagsmith-Computed Experiment Evidence
+In a live self-hosted Flagsmith run with `DEMO_FORCE_RECALC` unset and a recalculation requested through Flagsmith's refresh endpoint, Flagsmith computed experiment statistics from simulated events across `411` simulated users: chance to win above `99%` and SRM `p = 0.2175` (no SRM).
+
 ---
 
 ## 9. Security Notes
@@ -358,7 +372,7 @@ Guardian is engineered with security-conscious defaults:
 * **Network & Ingress Hardening**: Localhost loopback binding (`127.0.0.1:8080`) by default; write endpoints enforce 64 KB request size limits and sliding-window rate limiting (proved by `tests/test_security.py`).
 * **Secret Scrubbing**: Sensitive tokens and passwords are automatically redacted from all application logs via `SecretRedactingFilter` (proved by `tests/test_security.py`). Credentials in query parameters (`?token=...`) are explicitly forbidden.
 
-See [SECURITY.md](SECURITY.md) for vulnerability disclosure policies and architectural details, and [docs/deploy.md](docs/deploy.md) for free-tier cloud deployment (Render Blueprint or Docker Compose + Caddy HTTPS).
+See [SECURITY.md](SECURITY.md) for vulnerability disclosure policies and architectural details.
 
 ---
 
@@ -366,9 +380,10 @@ See [SECURITY.md](SECURITY.md) for vulnerability disclosure policies and archite
 
 1. **Self-Hosted Open-Source Only (Flagsmith Cloud/Enterprise Untested)**: Guardian is tested specifically on open-source, self-hosted Flagsmith running via Docker Compose with PostgreSQL and Task Processor. SaaS Flagsmith multi-tenant endpoints and Flagsmith Enterprise were not evaluated.
 2. **Single-Instance SQLite Architecture**: Guardian uses single-file transactional SQLite for state persistence and write ledgers. It is designed as a single-instance sidecar and does not support horizontal clustering or distributed database backends.
-3. **Prometheus is the Only Operational Metric Source**: Real-time operational guardrails currently require Prometheus PromQL. Other observability platforms (Datadog, New Relic, CloudWatch) are not yet natively integrated.
+3. **Prometheus is the Default Metric Source**: Real-time operational guardrails query Prometheus PromQL by default, with an optional push metric source (`metric_source: push`, `POST /metrics/ingest`) that works without Prometheus.
 4. **Flagsmith Experimentation Beta**: Flagsmith's Experimentation engine is in active beta. It requires a database warehouse connection and asynchronous background task processor execution, with a 5-minute cooldown between recalculations in production.
 5. **Simulated User Traffic**: The included checkout demo app uses simulated client identities (deterministic per-identity conversions) to achieve statistical significance in short interactive demonstrations. Real-world rollouts should configure soak times of hours or days.
+6. **Local Demo Only**: A hosted demo is planned; current walkthroughs run locally via Docker Compose or `./scripts/demo.sh`.
 
 ---
 
@@ -383,6 +398,8 @@ Factual chronological progression reconstructed from `git log --date=short`:
 * **2026-11-24**: SQLite transactional persistence replacing in-memory state; concurrent multi-rollout support; automated setup via Flagsmith public Admin API (`setup_flagsmith.py`) with masked credentials; Flagsmith warehouse connection verification.
 * **2026-11-25**: Real-time Flagsmith environment webhooks with constant-time HMAC-SHA256 signature verification; drift reconciliation with write ledger echo immunity; non-root container packaging (`UID 10001`); request size limits (64KB), sliding-window rate limiting (60 req/min), secret log redacting, and end-to-end six-run empirical performance benchmarking.
 * **2026-11-27**: Added `PAUSED` rollout state (`POST /pause`, `POST /resume`), structured **Incident Intelligence** (`guardian/incident.py`, `GET /incidents`), Flagsmith project/environment/feature discovery endpoints (`/flagsmith/*`), `/ready` readiness probe, HTTP retry/timeouts on Flagsmith Admin API calls, `.env.example`, and removed server-side token injection from `guardian/api.py`.
+* **2026-11-28**: Added optional push metrics source (`metric_source: push`, `POST /metrics/ingest`), optional `guardian[mcp]` server extra without approval capability, optional pre-percentage Flagsmith segment stage (`segment`), one-command `compose.demo.yml` setup, real Flagsmith-computed experiment evidence (`DEMO_FORCE_RECALC` unset, 411 users, >99% chance to win, SRM `p = 0.2175`), and documentation updates.
+* **2026-11-29**: Added Flagsmith v2 feature versioning endpoint support and v2 dict `feature_state_value` serialization for updates and rollbacks.
 
 ---
 
@@ -390,3 +407,4 @@ Factual chronological progression reconstructed from `git log --date=short`:
 
 This project was developed with assistance from:
 * **Google Antigravity**: AI coding assistant used for implementation scaffolding, test suite expansion, security audit verification, and debugging during development.
+* **Claude (Anthropic)**: planning, research, prompt drafting and code and README audits *(pending author confirmation)*.
